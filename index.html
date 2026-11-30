@@ -221,7 +221,8 @@
 <script>
   (function () {
     var INTERVAL = 5000;   // time on each photo, in milliseconds
-    var MAX = 40;          // looks for 1.jpg up to 40.jpg
+    var MAX = 20;          // looks for photos numbered 1 to 20
+    var EXTS = ['jpg', 'JPG', 'jpeg', 'png'];   // file endings it tries (capitals matter online)
     var stage = document.getElementById('stage');
     var first = stage.querySelector('img');
     var slides = [first];
@@ -238,25 +239,31 @@
 
     // ----- Find which numbered photos exist -----
     // Preferred: ask the server for headers only (tiny requests)
-    function check(n) {
-      var url = 'images/' + n + '.jpg';
+    function check(url) {
       return fetch(url, { method: 'HEAD' }).then(function (r) {
         var type = r.headers.get('content-type') || '';
         return (r.ok && type.indexOf('image/') === 0) ? url : '';
       }).catch(function () { return null; });
     }
     // Fallback (e.g. previewing the file straight from your computer): try loading each image
-    function probe(n) {
+    function probe(url) {
       return new Promise(function (resolve) {
-        var im = new Image(), url = 'images/' + n + '.jpg';
+        var im = new Image();
         im.onload = function () { resolve(url); };
         im.onerror = function () { resolve(''); };
         im.src = url;
       });
     }
+    // For each number, try each file ending; keep the first one that exists
     function findAll(fn) {
       var list = [];
-      for (var n = 1; n <= MAX; n++) list.push(fn(n));
+      for (var n = 1; n <= MAX; n++) {
+        list.push(Promise.all(EXTS.map(function (e) { return fn('images/' + n + '.' + e); })).then(function (r) {
+          var hit = r.filter(Boolean)[0];
+          if (hit) return hit;
+          return r.every(function (x) { return x === null; }) ? null : '';
+        }));
+      }
       return Promise.all(list);
     }
     function findPhotos() {
