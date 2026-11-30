@@ -2,7 +2,61 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1">
+<meta name="theme-color" content="#ffffff">
+<script>
+  // Colours follow the visitor's local time: night = dark, sunrise/sunset = warm tones, day = white.
+  // To preview, add ?time=18:30 to the address (e.g. kwamakazi.com/?time=06:15).
+  (function () {
+    var KEYS = [            // [hour of day, background colour]
+      [0, '#000000'], [5, '#000000'],
+      [5.75, '#2b2140'],    // before dawn
+      [6.5, '#f3c9b5'],     // sunrise
+      [7.5, '#ffffff'],     // day starts
+      [17, '#ffffff'],      // day ends
+      [18, '#f6c28b'],      // golden hour
+      [18.75, '#e58f6b'],   // sunset
+      [19.5, '#3a2347'],    // dusk
+      [20.25, '#000000'],   // night starts
+      [24, '#000000']
+    ];
+    function hex(h) { return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16); }); }
+    function lerp(a, b, t) { return a.map(function (v, i) { return Math.round(v + (b[i] - v) * t); }); }
+    function lum(c) {
+      var l = c.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+      return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+    }
+    function css(c) { return 'rgb(' + c.join(',') + ')'; }
+    function hourNow() {
+      var q = /[?&]time=(\d{1,2})(?::(\d{2}))?/.exec(location.search);
+      if (q) return Math.min(23.99, +q[1] + (q[2] ? +q[2] / 60 : 0));
+      var d = new Date();
+      return d.getHours() + d.getMinutes() / 60;
+    }
+    function apply() {
+      var h = hourNow(), bg = [255, 255, 255];
+      for (var i = 0; i < KEYS.length - 1; i++) {
+        if (h >= KEYS[i][0] && h <= KEYS[i + 1][0]) {
+          bg = lerp(hex(KEYS[i][1]), hex(KEYS[i + 1][1]), (h - KEYS[i][0]) / (KEYS[i + 1][0] - KEYS[i][0]));
+          break;
+        }
+      }
+      var dark = lum(bg) < 0.18;
+      var ink = dark ? [245, 245, 247] : [26, 26, 26];
+      var muted = lerp(bg, ink, 0.62);
+      var r = document.documentElement.style;
+      r.setProperty('--bg', css(bg));
+      r.setProperty('--bg-rgb', bg.join(','));
+      r.setProperty('--ink', css(ink));
+      r.setProperty('--muted', css(muted));
+      r.colorScheme = dark ? 'dark' : 'light';
+      var m = document.querySelector('meta[name="theme-color"]');
+      if (m) m.setAttribute('content', css(bg));
+    }
+    apply();
+    setInterval(apply, 60000);
+  })();
+</script>
 <title>K — Photographer</title>
 <meta name="description" content="Photography by K.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,12 +70,19 @@
     --line: #e6e6e6;
     --sans: "Instrument Sans", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
     --serif: "Newsreader", Georgia, "Times New Roman", serif;
+    --bg-rgb: 255, 255, 255;
     --pad: clamp(20px, 4vw, 48px);
+    --clock-h: 20px;                      /* height of the clocks line */
+    --top-h: 64px;                        /* height of clocks + note (measured by the script below) */
     --header: 64px;                       /* height of the top banner */
     --gap: clamp(28px, 4.5vh, 44px);      /* the ONE space used between every section: change this to adjust all of them */
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+  html {
+    scroll-behavior: smooth; scroll-padding-top: 72px;
+    -webkit-text-size-adjust: 100%; text-size-adjust: 100%;   /* stop phones from enlarging some text */
+    background: var(--bg);
+  }
   body {
     background: var(--bg);
     color: var(--ink);
@@ -29,6 +90,8 @@
     font-size: 12px;
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
+    transition: background-color 1.2s ease, color 1.2s ease;
+    overflow-x: hidden; overflow-x: clip;   /* nothing can push the page wider than the screen */
   }
   a { color: inherit; }
   :focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
@@ -38,7 +101,7 @@
     position: fixed; top: 0; left: 0; right: 0; z-index: 10;
     display: flex; justify-content: space-between; align-items: center;
     height: var(--header); padding: 0 var(--pad);
-    background: rgba(255,255,255,.92);
+    background: rgba(var(--bg-rgb), .92);
     backdrop-filter: blur(6px);
   }
   .name { font-weight: 500; font-style: italic; text-decoration: none; letter-spacing: .01em; }
@@ -51,8 +114,20 @@
 
   /* Hero: the photograph, centered, alone */
   .hero {
-    display: grid; place-items: center;
+    display: flex; flex-direction: column; align-items: center; row-gap: var(--gap);
     padding: calc(var(--header) + var(--gap)) var(--pad) 0;
+  }
+  /* World clocks */
+  .clocks {
+    min-height: var(--clock-h); line-height: var(--clock-h);
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 0 28px;
+    font-variant-numeric: tabular-nums; text-align: center;
+  }
+  .clocks .lbl { color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-right: 8px; }
+  .clock-block { max-width: 100%; text-align: center; }
+  .mood {
+    font-family: var(--serif); font-style: italic; font-size: 12px; line-height: 1.5;
+    color: var(--muted); max-width: 46em; margin: 6px auto 0; overflow-wrap: break-word;
   }
   /* Until the first photo loads, hold a full screen so nothing below jumps into view */
   .hero:not(.ready) { min-height: calc(100vh - var(--gap)); min-height: calc(100svh - var(--gap)); }
@@ -60,6 +135,7 @@
   .hero figure {
     width: 100%;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);   /* keeps big photos from stretching the page */
     justify-items: center;
     align-items: center;
   }
@@ -67,8 +143,8 @@
     grid-area: 1 / 1;
     display: block;
     max-width: 100%;
-    max-height: calc(100vh - var(--header) - 2 * var(--gap));
-    max-height: calc(100svh - var(--header) - 2 * var(--gap));
+    max-height: calc(100vh - var(--header) - var(--top-h) - 3 * var(--gap));
+    max-height: calc(100svh - var(--header) - var(--top-h) - 3 * var(--gap));
     width: auto; height: auto;
     opacity: 0;
     pointer-events: none;
@@ -80,7 +156,7 @@
   section.block { padding: var(--gap) var(--pad) 0; }
   .inner {
     max-width: 880px; margin: 0 auto;
-    display: grid; grid-template-columns: 1fr 2fr; gap: clamp(24px, 6vw, 80px);
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: clamp(24px, 6vw, 80px);
   }
   h2 { font-weight: 500; font-size: 12px; color: var(--muted); }
   .text p {
@@ -88,6 +164,7 @@
     font-size: 12px;
     line-height: 1.5;
     max-width: 34em;
+    overflow-wrap: break-word;
   }
   .text p + p { margin-top: 1.1em; }
   .text a { text-underline-offset: 5px; text-decoration-thickness: 1px; }
@@ -95,19 +172,20 @@
   .text em { font-style: italic; }
 
   /* CV lists in the About section */
-  .cv { margin-top: clamp(40px, 7vh, 72px); font-family: var(--sans); }
+  .cv { margin-top: clamp(40px, 7vh, 72px); }
   .cv h3 {
+    font-family: var(--sans); line-height: 1.5;
     font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase;
     color: var(--muted); margin: 32px 0 10px;
   }
   .cv h3:first-child { margin-top: 0; }
   .cv ul { list-style: none; }
-  .cv li { display: grid; grid-template-columns: 44px 1fr; gap: 12px; font-size: 12px; line-height: 1.7; }
+  .cv li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; font-family: var(--serif); font-size: 12px; line-height: 1.5; }
   .cv .yr { color: var(--muted); }
 
   /* About: portrait to the left of the bio on wide screens, after the bio on narrow ones */
   .about-grid {
-    grid-template-columns: 1fr 2fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
     grid-template-rows: auto auto 1fr;
     grid-template-areas:
       "title bio"
@@ -125,6 +203,12 @@
     opacity: 0; transition: opacity .6s ease;
   }
   .portrait img.loaded { opacity: 1; }
+  .portrait figcaption {
+    font-family: var(--serif); font-style: italic; font-size: 12px; line-height: 1.5;
+    color: var(--muted); margin-top: 10px;
+    opacity: 0; transition: opacity .6s ease;
+  }
+  .portrait img.loaded + figcaption { opacity: 1; }
   .text a.icon { display: inline-block; line-height: 0; text-decoration: none; transition: opacity .2s; }
   .text a.icon:hover { opacity: .6; }
   .text a.icon svg { width: 18px; height: 18px; }
@@ -136,7 +220,7 @@
   }
 
   @media (max-width: 720px) {
-    .inner { grid-template-columns: 1fr; gap: 12px; }
+    .inner { grid-template-columns: minmax(0, 1fr); gap: 12px; }
     .about-grid {
       grid-template-rows: none;
       grid-template-areas: "title" "bio" "portrait" "cv";
@@ -149,10 +233,11 @@
   }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
-    .hero img, .portrait img { transition: none; }
+    body { transition: none; }
+    .hero img, .portrait img, .portrait figcaption { transition: none; }
   }
 </style>
-<noscript><style>.hero img, .portrait img { opacity: 1; } .hero:not(.ready) { min-height: 0; }</style></noscript>
+<noscript><style>.hero img, .portrait img, .portrait figcaption { opacity: 1; } .hero:not(.ready) { min-height: 0; }</style></noscript>
 </head>
 <body>
 
@@ -166,6 +251,10 @@
 
 <main id="top">
   <section class="hero" aria-label="Featured photograph">
+    <div class="clock-block">
+      <div class="clocks" id="clocks" aria-label="Local times"></div>
+      <p class="mood">This page keeps the hour of wherever you are reading it: bright with the day, flushed at sunrise and sunset, quiet once night comes.</p>
+    </div>
     <figure id="stage">
       <!-- Photos named images/1.jpg, 2.jpg, 3.jpg ... are found automatically and shown in random order -->
       <img alt="" aria-label="Photograph by K">
@@ -184,6 +273,7 @@
       <!-- Add your portrait as images/portrait.jpg -->
       <figure class="portrait">
         <img src="images/portrait.jpg" alt="" aria-label="Portrait of K" loading="lazy" decoding="async">
+        <figcaption>A photograph of K, seen through the patient eye of fellow artist Skyler Snodgrass.</figcaption>
       </figure>
 
       <div class="cv">
@@ -321,6 +411,67 @@
       var showPt = function () { pt.classList.add('loaded'); };
       if (pt.complete && pt.naturalWidth > 0) showPt(); else pt.addEventListener('load', showPt);
     }
+  })();
+
+  // ----- World clocks (24-hour) -----
+  (function () {
+    var box = document.getElementById('clocks');
+    if (!box || !window.Intl) return;
+    var BASE = [
+      { label: 'Kumasi', tz: 'Africa/Accra' },
+      { label: 'East Coast', tz: 'America/New_York' },
+      { label: 'Kansas', tz: 'America/Chicago' }
+    ];
+    function time(tz, d) {
+      return new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+    }
+    function abbr(tz, d) {
+      var p = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' }).formatToParts(d);
+      for (var i = 0; i < p.length; i++) if (p[i].type === 'timeZoneName') return p[i].value;
+      return '';
+    }
+    function offset(tz, d) {
+      var v = {};
+      new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })
+        .formatToParts(d).forEach(function (x) { v[x.type] = x.value; });
+      var asUtc = Date.UTC(+v.year, +v.month - 1, +v.day, +v.hour % 24, +v.minute, +v.second);
+      return Math.round((asUtc - Math.floor(d.getTime() / 1000) * 1000) / 60000);
+    }
+
+    var now = new Date();
+    var zones = BASE.slice();
+    // Add the visitor's own time only if it differs from the three above
+    try {
+      var mine = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (mine) {
+        var mo = offset(mine, now);
+        var same = BASE.some(function (z) { return offset(z.tz, now) === mo; });
+        if (!same) {
+          zones.push({ label: /^(UTC|GMT|Etc)/i.test(mine) ? 'Local' : mine.split('/').pop().replace(/_/g, ' '), tz: mine });
+        }
+      }
+    } catch (e) {}
+
+    var items = zones.map(function (z) {
+      var el = document.createElement('span'), l = document.createElement('span'), t = document.createElement('span');
+      el.className = 'clock'; l.className = 'lbl';
+      el.appendChild(l); el.appendChild(t); box.appendChild(el);
+      return { z: z, l: l, t: t };
+    });
+    function tick() {
+      var d = new Date();
+      items.forEach(function (it) {
+        it.l.textContent = it.z.abbr ? abbr(it.z.tz, d) : it.z.label;
+        it.t.textContent = time(it.z.tz, d);
+      });
+      setTimeout(tick, 60000 - (Date.now() % 60000) + 50);   // update at the start of each minute
+    }
+    tick();
+
+    var blk = box.parentNode;
+    function measure() { document.documentElement.style.setProperty('--top-h', blk.offsetHeight + 'px'); }
+    measure();
+    if (window.ResizeObserver) new ResizeObserver(measure).observe(blk); else window.addEventListener('resize', measure);
   })();
 </script>
 
