@@ -213,6 +213,7 @@
   .text a.icon:hover { opacity: .6; }
   .text a.icon svg { width: 18px; height: 18px; }
   .text a.icon + a.icon { margin-left: 16px; }
+  img { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
 
   footer {
     padding: var(--gap) var(--pad) 48px;
@@ -479,6 +480,43 @@
     function measure() { document.documentElement.style.setProperty('--top-h', blk.offsetHeight + 'px'); }
     measure();
     if (window.ResizeObserver) new ResizeObserver(measure).observe(blk); else window.addEventListener('resize', measure);
+  })();
+</script>
+
+<!-- Inspection deterrent (delete this whole block to turn it off).
+     Visit the site once with #owner on the end of the address to switch it off for your browser session. -->
+<script>
+  (function () {
+    try {
+      if (location.hash === '#owner') sessionStorage.setItem('owner', '1');
+      if (sessionStorage.getItem('owner') === '1') return;
+    } catch (e) {}
+
+    // No right-click menu, no dragging images out of the page
+    document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    document.addEventListener('dragstart', function (e) { if (e.target.tagName === 'IMG') e.preventDefault(); });
+
+    // Block the usual shortcuts: F12, Ctrl/Cmd+Shift+I/J/C, Cmd+Option+I/J/C, Ctrl/Cmd+U
+    document.addEventListener('keydown', function (e) {
+      var k = (e.key || '').toLowerCase(), mod = e.ctrlKey || e.metaKey;
+      if (e.key === 'F12' ||
+          (mod && e.shiftKey && 'ijc'.indexOf(k) > -1) ||
+          (e.metaKey && e.altKey && 'ijc'.indexOf(k) > -1) ||
+          (mod && k === 'u')) { e.preventDefault(); }
+    });
+
+    // Developer-tools trap: a "debugger" statement only pauses when the tools are open,
+    // so a long pause means someone is looking. The page then clears itself.
+    var tripped = false;
+    setInterval(function () {
+      var t = performance.now();
+      debugger;
+      if (!tripped && performance.now() - t > 100) {
+        tripped = true;
+        document.body.textContent = 'Developer tools are turned off on this site. Close them and reload.';
+        document.body.style.cssText = 'padding:40px;font:12px/1.6 sans-serif;';
+      }
+    }, 500);
   })();
 </script>
 
