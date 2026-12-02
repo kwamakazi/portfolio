@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1">
 <meta name="theme-color" content="#ffffff">
+<link rel="icon" type="image/png" sizes="256x256" href="images/favicon.png">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
 <script>
   // Colours follow the visitor's local time: night = dark, sunrise/sunset = warm tones, day = white.
   // To preview, add ?time=18:30 to the address (e.g. kwamakazi.com/?time=06:15).
@@ -50,6 +52,7 @@
       r.setProperty('--ink', css(ink));
       r.setProperty('--muted', css(muted));
       r.colorScheme = dark ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-dark', dark ? '1' : '0');
       var m = document.querySelector('meta[name="theme-color"]');
       if (m) m.setAttribute('content', css(bg));
     }
@@ -57,7 +60,7 @@
     setInterval(apply, 60000);
   })();
 </script>
-<title>K — Photographer</title>
+<title>K — Artist</title>
 <meta name="description" content="Photography by K.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -104,7 +107,10 @@
     background: rgba(var(--bg-rgb), .92);
     backdrop-filter: blur(6px);
   }
-  .name { font-weight: 500; font-style: italic; text-decoration: none; letter-spacing: .01em; }
+  .name { display: inline-flex; align-items: center; gap: 10px; font-weight: 500; font-style: italic; text-decoration: none; letter-spacing: .01em; }
+  .name .logo { display: block; height: 28px; width: auto; }
+  /* After dark, a faint light edge keeps the black parts of the logo visible against the black page */
+  :root[data-dark="1"] .name .logo { filter: drop-shadow(0 0 .6px rgba(255,255,255,.95)) drop-shadow(0 0 2.5px rgba(255,255,255,.35)); }
   nav { display: flex; gap: 28px; }
   nav a {
     text-decoration: none; color: var(--muted);
@@ -244,7 +250,7 @@
 <body>
 
 <header>
-  <a class="name" href="#top">K</a>
+  <a class="name" href="#top"><img class="logo" src="images/logo-header.png" width="40" height="28" alt="" decoding="async"><span>K</span></a>
   <nav aria-label="Primary">
     <a href="#about">About</a>
     <a href="#contact">Contact</a>
